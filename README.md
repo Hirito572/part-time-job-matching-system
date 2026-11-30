@@ -1359,3 +1359,282 @@ GitHub Actions дээрх CI Pipeline №22 амжилттай ажилласа�
 ## 11. Дүгнэлт
 
 Энэхүү лабораторийн ажлаар Цагийн ажил зуучлалын системийн Frontend болон Backend хэсэгт статик кодын шинжилгээ хийж, гуравдагч талын сангуудын аюулгүй байдлыг шалгасан. Frontend хэсэгт ESLint ашиглан 4 файл шалгахад алдаа болон анхааруулга илрээгүй бөгөөд npm audit шинжилгээгээр Critical, High, Moderate болон Low түвшний эмзэг байдал илрээгүй. Харин Backend хэсэгт Pylint ашиглан эхний шинжилгээ хийхэд 25 асуудал илэрч, кодын чанарын үнэлгээ 6.62/10 байсан. Илэрсэн асуудлуудыг засварласны дараа Pylint-ийн үнэлгээ 10.00/10 болж, асуудлын тоо 0 болсон. Мөн Django-ийн 6 тест бүгд амжилттай ажилласан. Эцэст нь ESLint, npm audit болон Pylint шалгалтуудыг GitHub Actions CI pipeline-д нэгтгэж, бүх автомат шалгалт амжилттай ажиллаж байгааг баталгаажуулсан. Ингэснээр төслийн кодын чанар, аюулгүй байдал болон тестийн ажиллагааг автоматжуулан шалгах боломж бүрдсэн.
+
+
+---
+
+# Лабораторийн ажил №12 — AI хэрэгсэл ашиглан код бичих, Review хийх
+
+## 1. Лабораторийн зорилго
+
+Энэхүү лабораторийн ажлын хүрээнд AI код туслах хэрэгсэл ашиглан Python функц боловсруулах, prompt-ийн чанар кодын үр дүнд хэрхэн нөлөөлж байгааг харьцуулах, AI-ийн санал болгосон кодод шүүмжлэлтэй review хийх, илэрсэн асуудлуудыг засварлан Pytest ашиглан тестээр баталгаажуулах зорилготой.
+
+## 2. Ашигласан технологи
+
+- AI хэрэгсэл: ChatGPT
+- Python 3.12.10
+- Django 5.2.19
+- Pytest 9.2.0
+- pytest-django 4.14.0
+- Visual Studio Code
+- Git, GitHub
+
+## 3. Даалгаврын сонголт
+
+Part-Time Job Matching System төслийн backend хэсэгт ажлын байрны мэдээллийг шалгах `validate_job_data(data)` функцийг боловсруулсан.
+
+Функц нь дараах мэдээллийг шалгана:
+
+- `title` — ажлын байрны нэр хоосон биш байх.
+- `salary` — цалин заавал байх, тоон утгатай, сөрөг биш байх.
+- `description` — ажлын тайлбар хамгийн багадаа 20 хоосон бус тэмдэгттэй байх.
+
+Функц нь алдааны мэдээллүүдийг жагсаалт хэлбэрээр буцаах бөгөөд өгөгдөл зөв бол хоосон жагсаалт буцаана.
+
+## 4. Prompt харьцуулалт
+
+### 4.1. Эхний prompt — Ерөнхий, тодорхойгүй
+
+AI-д дараах ерөнхий prompt өгсөн.
+
+```text
+Write a Python function to validate job data.
+```
+
+**AI-ийн санал болгосон эхний код:**
+
+```python
+def validate_job_data(data):
+    errors = []
+
+    if not data.get("title"):
+        errors.append("Job title is required.")
+
+    if data.get("salary", 0) < 0:
+        errors.append("Salary cannot be negative.")
+
+    if len(data.get("description", "")) < 20:
+        errors.append("Description must be at least 20 characters.")
+
+    return errors
+```
+
+Эхний prompt нь зөвхөн Python функц бичихийг хүссэн бөгөөд өгөгдлийн төрөл, аюулгүй байдал, алдааны нөхцөл болон тестийн шаардлагыг тодорхойлоогүй.
+
+Иймээс AI-ийн санал болгосон код нь үндсэн шалгалтуудыг хийж байсан боловч зарим буруу өгөгдөл дээр exception үүсгэх боломжтой байсан.
+
+### 4.2. Хоёр дахь prompt — Тодорхой, дэлгэрэнгүй
+
+Хоёр дахь удаа AI-д төслийн нөхцөл болон техникийн шаардлагыг тодорхой өгсөн.
+
+```text
+You are an experienced Python backend developer
+working on a Part-Time Job Matching System.
+
+Create a Python function named validate_job_data(data)
+in a file called validators.py.
+
+Technical requirements:
+- Use Python 3.12.
+- Do not use external libraries or Django dependencies.
+- Accept a dictionary containing job information.
+- Return a list of validation error messages.
+- Return an empty list if the data is valid.
+
+Validation requirements:
+1. Title is required and must be a non-empty string
+   after trimming whitespace.
+2. Salary is required and must be numeric and
+   greater than or equal to zero.
+3. Boolean values must not be accepted as numbers.
+4. Description must contain at least 20
+   non-whitespace characters.
+5. Handle missing fields and invalid data types safely.
+6. Do not modify the input dictionary.
+
+Code quality:
+- Follow PEP 8.
+- Use meaningful error messages.
+- Avoid unsafe type conversions.
+- Include a docstring.
+
+Testing:
+- Provide pytest tests for valid data,
+  missing fields, empty strings, whitespace-only
+  strings, negative salary, invalid salary types,
+  boolean salary, and invalid input types.
+
+Return implementation and test code separately.
+Explain important design decisions and edge cases.
+```
+
+**Харьцуулалтын үр дүн:**
+
+| Шалгуур | Ерөнхий prompt | Дэлгэрэнгүй prompt |
+|---|---|---|
+| Технологийн шаардлага | Тодорхойгүй | Python 3.12 |
+| Өгөгдлийн төрөл | Тодорхойгүй | Dictionary |
+| Validation | Ерөнхий | Талбар тус бүрээр тодорхой |
+| Security | Дурдаагүй | Boolean болон invalid input шалгах |
+| Error handling | Тодорхойгүй | Буруу өгөгдөл боловсруулах |
+| Unit test | Дурдаагүй | Pytest шаардсан |
+| Code quality | Тодорхойгүй | PEP 8, docstring |
+
+### 4.3. Дүгнэлт
+
+Дэлгэрэнгүй prompt ашигласнаар AI илүү шаардлагад нийцсэн, ойлгомжтой код болон тестийн хувилбар санал болгосон. Ерөнхий prompt нь зөвхөн үндсэн логикт төвлөрч байсан бол дэлгэрэнгүй prompt нь өгөгдлийн төрөл, аюулгүй байдал, edge case болон тестийн шаардлагыг хамарсан.
+
+Иймээс AI-аас чанартай үр дүн авахад prompt-ийн тодорхой байдал, контекст болон шаардлагууд чухал болохыг ажигласан.
+
+## 5. AI-ийн санал болгосон кодын Review
+
+AI-ийн дэлгэрэнгүй prompt-оор гаргасан кодыг уншиж, дараах асуудлуудыг илрүүлсэн.
+
+### 5.1. Илэрсэн асуудлууд
+
+**1. Маш том integer утгын асуудал**
+
+```python
+math.isfinite(salary)
+```
+
+`math.isfinite()` функцэд хэт том integer утга дамжуулахад `OverflowError` үүсэх боломжтой.
+
+Жишээ:
+
+```python
+salary = 10**1000
+```
+
+**2. Decimal төрлийн өгөгдөл дэмжихгүй байх**
+
+```python
+isinstance(salary, Real)
+```
+
+`decimal.Decimal` нь `numbers.Real` төрөлд хамаардаггүй. Иймээс мөнгөн дүнг Decimal хэлбэрээр боловсруулах үед хүчинтэй утгыг буруу reject хийх боломжтой.
+
+**3. Тестийн хамрах хүрээ дутуу**
+
+Анхны тестүүдэд дараах нөхцөлүүд бүрэн хамрагдаагүй байсан:
+
+- Salary = 0 байх.
+- Маш том integer утга.
+- Decimal төрлийн salary.
+- Infinity болон NaN утгуудын нэмэлт шалгалт.
+
+### 5.2. Хийсэн засвар
+
+Review-ийн үр дүнд дараах өөрчлөлтүүдийг хийсэн:
+
+- `Real` төрлийн шалгалтыг `int`, `float`, `Decimal` төрлөөр сольсон.
+- Boolean утгыг тусгайлан reject хийдэг болгосон.
+- Float болон Decimal-ийн finite утгыг шалгасан.
+- Маш том integer утгыг зөв боловсруулах боломж бүрдүүлсэн.
+- Нэмэлт edge case тестүүд бичсэн.
+
+## 6. Эцсийн код
+
+Эцсийн implementation-ийг дараах файлд хадгалсан.
+
+`backend/core/validators.py`
+
+Функцийн үндсэн ажиллагаа:
+
+1. Оролтын өгөгдөл dictionary мөн эсэхийг шалгах.
+2. Job title-ийн төрөл болон хоосон утгыг шалгах.
+3. Salary-ийн төрөл, сөрөг болон finite утгыг шалгах.
+4. Description-ийн урт болон хоосон бус тэмдэгтийн тоог шалгах.
+5. Олдсон алдаануудыг жагсаалтаар буцаах.
+
+Эцсийн код нь AI-ийн анхны хувилбараас илүү олон edge case-ийг боловсруулах боломжтой болсон.
+
+## 7. Unit Testing
+
+Эцсийн кодыг Pytest ашиглан шалгасан.
+
+Тестийн файл:
+
+`backend/core/test_validators.py`
+
+Тестээр дараах нөхцөлүүдийг баталгаажуулсан:
+
+1. Зөв job data үед хоосон жагсаалт буцаах.
+2. Required field байхгүй байх.
+3. Хоосон болон whitespace-only title.
+4. Сөрөг salary.
+5. String болон None salary.
+6. Boolean salary.
+7. Хэт богино description.
+8. Буруу өгөгдлийн төрөл.
+9. NaN болон Infinity salary.
+10. Input dictionary өөрчлөгдөөгүй байх.
+11. Zero salary.
+12. Маш том integer salary.
+13. Decimal salary.
+
+### 7.1. Тест ажиллуулсан үр дүн
+
+Тусгай validation тестүүдийг ажиллуулсан.
+
+```powershell
+pytest core/test_validators.py -v
+```
+
+Үр дүн:
+
+```text
+collected 31 items
+
+31 passed in 0.73s
+```
+
+Дараа нь backend-ийн бүх тестийг ажиллуулсан.
+
+```powershell
+pytest -v
+```
+
+Эцсийн үр дүн:
+
+```text
+collected 37 items
+
+37 passed in 0.93s
+```
+
+### 7.2. Тестийн үр дүнгийн нэгтгэл
+
+| Тестийн төрөл | Passed | Failed |
+|---|---:|---:|
+| Existing health check tests | 6 | 0 |
+| New validation tests | 31 | 0 |
+| **Нийт** | **37** | **0** |
+
+Бүх тест амжилттай ажилласан. Шинэ validation функц нэмэгдсэнээр өмнөх health check endpoint-ийн ажиллагаанд сөрөг нөлөө гараагүй.
+
+## 8. Төслийн файлын бүтэц
+
+```text
+part-time-job-matching-system/
+│
+├── backend/
+│   └── core/
+│       ├── models.py
+│       ├── views.py
+│       ├── tests.py
+│       ├── validators.py
+│       └── test_validators.py
+│
+└── README.md
+```
+
+## 9. Дүгнэлт
+
+Энэхүү лабораторийн ажлаар AI хэрэгсэл ашиглан Python backend функц боловсруулж, prompt-ийн чанар кодын үр дүнд хэрхэн нөлөөлж байгааг харьцуулсан. Ерөнхий prompt болон дэлгэрэнгүй prompt-ийн үр дүнг харьцуулахад шаардлага, технологи, аюулгүй байдал болон тестийн нөхцөлийг тодорхой өгсөн prompt нь илүү бүрэн код гаргахад тусалсан.
+
+Мөн AI-ийн санал болгосон кодыг шууд ашиглахгүйгээр review хийж, маш том integer утга, Decimal төрөл болон тестийн хамрах хүрээтэй холбоотой 3 асуудлыг илрүүлсэн. Эдгээр асуудлыг засварлаж, нэмэлт unit test бичсэн.
+
+Эцсийн хувилбарыг Pytest ашиглан шалгахад шинэ validation тестийн 31 тест, өмнөх health check тестийн 6 тест бүгд амжилттай ажиллаж, нийт 37 тест давсан.
+
+Ингэснээр AI нь код боловсруулахад цаг хэмнэх, тестийн санаа гаргах зэрэг давуу талтай боловч гаргасан кодыг хөгжүүлэгч өөрөө шүүмжлэлтэй шалгаж, тестээр баталгаажуулах шаардлагатайг ойлгосон.
