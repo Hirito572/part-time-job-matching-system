@@ -1,0 +1,111 @@
+.page {
+  --ink: #352821;
+  --muted: #837367;
+  --line: #e7ddd0;
+  min-height: 100vh;
+  width: min(1160px, calc(100% - 64px));
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+  background: #f7f3ed;
+  font-family: var(--font-geist-sans), "Manrope", Arial, sans-serif;
+}
+
+.header {
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #4b2f24;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -.06em;
+  text-decoration: none;
+}
+
+.brandMark {
+  width: 31px;
+  height: 31px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #4b2f24;
+  color: #e2ad55;
+  font-family: Georgia, serif;
+  font-size: 21px;
+}
+
+.brandPlus { color: #b87b40; }
+.headerCaption { color: #a18c7c; font-size: 9px; font-weight: 800; letter-spacing: .16em; }
+
+.hero {
+  min-height: 320px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, .8fr);
+  align-items: center;
+  overflow: hidden;
+}
+
+.heroCopy { position: relative; z-index: 1; padding: 30px 0; }
+.eyebrow { display: flex; align-items: center; gap: 9px; color: #9e795e; font-size: 9px; font-weight: 800; letter-spacing: .15em; }
+.eyebrow > span { width: 7px; height: 7px; border-radius: 50%; background: #c28647; box-shadow: 0 0 0 4px #c286471f; }
+.hero h1 { margin: 20px 0 13px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(48px, 6vw, 70px); font-weight: 400; letter-spacing: -.055em; line-height: .98; }
+.hero h1 em { color: #9e6540; font-weight: 400; }
+.heroText { max-width: 420px; color: var(--muted); font-size: 12px; line-height: 1.8; }
+
+.heroArt { width: 330px; height: 330px; justify-self: center; position: relative; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #eee0ce 0 31%, #f2e8db 31.5% 48%, transparent 48.5%); }
+.orbitOne, .orbitTwo { position: absolute; inset: 25px; border: 1px solid #dfcbb2; border-radius: 50%; }
+.orbitTwo { inset: 66px; border-color: #e7d8c5; }
+.artCenter { color: #80563d; font-family: Georgia, serif; font-size: 62px; font-weight: 700; letter-spacing: -.1em; }
+.artDot { position: absolute; width: 15px; height: 15px; top: 42px; right: 59px; border-radius: 50%; background: #bd804c; box-shadow: 0 0 0 8px #bd804c22; }
+
+.roleGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 0 0 42px; }
+.roleCard { min-height: 270px; padding: 24px 27px; display: flex; flex-direction: column; border: 1px solid #e5d9ca; border-radius: 15px; background: #fffdfa; box-shadow: 0 12px 32px #503a280c; }
+.cardTop { display: flex; align-items: flex-start; justify-content: space-between; }
+.number { color: #b3a394; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.roleIcon { width: 47px; height: 47px; display: grid; place-items: center; border-radius: 13px; background: #f0e5d8; color: #79523b; }
+.roleIcon svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.employerCard .roleIcon { background: #e8ece3; color: #5f7057; }
+.cardEyebrow { margin: 11px 0 6px; color: #a38366; font-size: 8px; font-weight: 800; letter-spacing: .15em; }
+.roleCard h2 { margin: 0 0 8px; font-family: Georgia, "Times New Roman", serif; font-size: 28px; font-weight: 400; letter-spacing: -.035em; }
+.cardText { max-width: 410px; margin: 0; color: var(--muted); font-size: 10px; line-height: 1.8; }
+.cardLink { min-height: 39px; width: fit-content; margin-top: auto; padding: 0 13px; display: inline-flex; align-items: center; gap: 17px; border-radius: 7px; background: #57392b; color: #fffaf3; font-size: 9px; font-weight: 800; text-decoration: none; transition: background .18s ease, transform .18s ease; }
+.cardLink:hover { transform: translateY(-1px); background: #734d36; }
+.cardLink:focus-visible, .brand:focus-visible { outline: 3px solid #cf9a59; outline-offset: 3px; }
+.cardLink svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.employerCard .cardLink { background: #58664f; }
+.employerCard .cardLink:hover { background: #6e7d63; }
+
+.footer { min-height: 62px; margin-top: auto; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); color: #9b897a; font-size: 9px; }
+.apiStatus { display: inline-flex; align-items: center; gap: 8px; }
+.statusDot { width: 7px; height: 7px; border-radius: 50%; background: #d3a34f; box-shadow: 0 0 0 4px #d3a34f20; }
+.statusOnline { background: #64825e; box-shadow: 0 0 0 4px #64825e22; }
+.statusOffline { background: #ad6157; box-shadow: 0 0 0 4px #ad615722; }
+
+@media (max-width: 700px) {
+  .page { width: min(100% - 34px, 520px); }
+  .header { height: 68px; }
+  .headerCaption { max-width: 120px; font-size: 7px; text-align: right; line-height: 1.6; }
+  .hero { min-height: 280px; grid-template-columns: minmax(0, 1fr) 120px; }
+  .heroCopy { padding: 24px 0; }
+  .hero h1 { font-size: clamp(43px, 10vw, 57px); }
+  .heroText { max-width: 310px; font-size: 10px; }
+  .heroArt { width: 230px; height: 230px; margin-right: -102px; opacity: .6; }
+  .artCenter { font-size: 46px; }
+  .roleGrid { grid-template-columns: 1fr; gap: 12px; margin-bottom: 26px; }
+  .roleCard { min-height: 245px; padding: 21px; }
+  .roleCard h2 { font-size: 25px; }
+  .footer { font-size: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardLink { transition: none; }
+}
