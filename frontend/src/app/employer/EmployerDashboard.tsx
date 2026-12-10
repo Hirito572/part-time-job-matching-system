@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { apiRequest } from '@/lib/api'
 
 type Page = 'home' | 'jobs' | 'applications' | 'profile'
 type JobKind = 'Ганцаараа хийх ажил' | 'Багаар хийх ажил'
@@ -241,9 +242,10 @@ function getProfileInitials(name: string) {
 
 function App() {
   const [page, setPage] = useState<Page>('home')
-  const [jobs, setJobs] = useState(initialJobs)
-  const [applications, setApplications] = useState(initialApplications)
+  const [jobs, setJobs] = useState<Job[]>([])
+  const [applications, setApplications] = useState<Application[]>([])
   const [profile, setProfile] = useState<ProfileData>({ name: 'Бат-Эрдэнэ Наран', phone: '9911 2233', email: 'bat-erdene@nomadstudio.mn', company: 'Номад Студио ХХК', register: '6677889', address: 'СБД, 1-р хороо, Юнескогийн гудамж 28' })
+  const [apiError, setApiError] = useState<string | null>(null)
   const [profileSaveSuccess, setProfileSaveSuccess] = useState(false)
   const [jobModal, setJobModal] = useState<Job | 'new' | null>(null)
   const [jobDetail, setJobDetail] = useState<Job | null>(null)
@@ -252,6 +254,24 @@ function App() {
   const [processTarget, setProcessTarget] = useState<{ application: Application; status: 'Зөвшөөрсөн' | 'Татгалзсан' } | null>(null)
   const [processSuccess, setProcessSuccess] = useState<{ id: number; message: string } | null>(null)
   const [mobileNav, setMobileNav] = useState(false)
+
+  useEffect(() => {
+    let mounted = true
+    Promise.all([
+      apiRequest<Job[]>('/employer/jobs/'),
+      apiRequest<Application[]>('/employer/applications/'),
+      apiRequest<ProfileData>('/employer/profile/'),
+    ]).then(([nextJobs, nextApplications, nextProfile]) => {
+      if (!mounted) return
+      setJobs(nextJobs)
+      setApplications(nextApplications)
+      setProfile(nextProfile)
+      setApiError(null)
+    }).catch((error: unknown) => {
+      if (mounted) setApiError(error instanceof Error ? error.message : 'Мэдээлэл ачаалж чадсангүй.')
+    })
+    return () => { mounted = false }
+  }, [])
   const pending = applications.filter((item) => item.status === 'Хүлээгдэж буй').length
   const profileInitials = getProfileInitials(profile.name)
 
@@ -274,9 +294,18 @@ function App() {
     profile: ['Миний профайл', 'Хувийн болон байгууллагын мэдээлэл'],
   }
 
-  const updateStatus = (id: number, status: Application['status']) => {
-    setApplications((items) => items.map((item) => item.id === id && item.status === 'Хүлээгдэж буй' ? { ...item, status } : item))
-    setApplicationModal((item) => item?.id === id && item.status === 'Хүлээгдэж буй' ? { ...item, status } : item)
+  const updateStatus = async (id: number, status: Application['status']) => {
+    try {
+      setApiError(null)
+      const updated = await apiRequest<Application>(`/employer/applications/${id}/`, {
+        method: 'PATCH', body: JSON.stringify({ status }),
+      })
+      setApplications((items) => items.map((item) => item.id === id ? updated : item))
+      setApplicationModal((item) => item?.id === id ? updated : item)
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : 'Хүсэлтийн төлөв хадгалж чадсангүй.')
+      return
+    }
     setProcessSuccess({ id, message: status === 'Зөвшөөрсөн' ? 'Хүсэлтийг амжилттай зөвшөөрлөө.' : 'Хүсэлтийг амжилттай татгалзлаа.' })
   }
 
@@ -317,29 +346,50 @@ function App() {
             <Avatar initials={profileInitials} color="#5B3928" small />
           </button>
         </header>
+        {apiError && <div className="api-error" role="alert">{apiError}</div>}
 
         {page === 'home' && <Home jobs={jobs} applications={applications} navigate={navigate} onJob={setJobDetail} onApplication={setApplicationModal} />}
         {page === 'jobs' && <Jobs jobs={jobs} applications={applications} onCreate={() => setJobModal('new')} onEdit={setJobModal} onView={setJobDetail} onDelete={setDeleteTarget} />}
         {page === 'applications' && <Applications applications={applications} jobs={jobs} successMessage={processSuccess?.message ?? null} onOpen={(application) => { setProcessSuccess(null); setApplicationModal(application) }} onRequestStatus={(application, status) => setProcessTarget({ application, status })} />}
-        {page === 'profile' && <Profile profile={profile} initials={profileInitials} saveSuccess={profileSaveSuccess} onBeginEdit={() => setProfileSaveSuccess(false)} onSave={(nextProfile) => { setProfile(nextProfile); setProfileSaveSuccess(true) }} />}
+        {page === 'profile' && <Profile profile={profile} initials={profileInitials} saveSuccess={profileSaveSuccess} onBeginEdit={() => setProfileSaveSuccess(false)} onSave={async (nextProfile) => {
+          try {
+            setApiError(null)
+            const saved = await apiRequest<ProfileData>('/employer/profile/', { method: 'PATCH', body: JSON.stringify(nextProfile) })
+            setProfile(saved)
+            setProfileSaveSuccess(true)
+          } catch (error) {
+            setApiError(error instanceof Error ? error.message : 'Профайл хадгалж чадсангүй.')
+            throw error
+          }
+        }} />}
       </main>
 
-      {jobModal && <JobForm job={jobModal === 'new' ? null : jobModal} onClose={() => setJobModal(null)} onSave={(data) => {
-        if (jobModal === 'new') {
-          setJobs((items) => [{ ...data, id: Date.now(), createdAt: new Date().toISOString(), active: true }, ...items])
-        } else {
-          setJobs((items) => items.map((item) => item.id === jobModal.id ? { ...item, ...data } : item))
+      {jobModal && <JobForm job={jobModal === 'new' ? null : jobModal} employerCompany={profile.company} onClose={() => setJobModal(null)} onSave={async (data) => {
+        try {
+          setApiError(null)
+          const saved = await apiRequest<Job>(jobModal === 'new' ? '/employer/jobs/' : `/employer/jobs/${jobModal.id}/`, {
+            method: jobModal === 'new' ? 'POST' : 'PATCH', body: JSON.stringify(data),
+          })
+          setJobs((items) => jobModal === 'new' ? [saved, ...items] : items.map((item) => item.id === saved.id ? saved : item))
+          setJobModal(null)
+        } catch (error) {
+          setApiError(error instanceof Error ? error.message : 'Ажлын зар хадгалж чадсангүй.')
         }
-        setJobModal(null)
       }} />}
       {jobDetail && <JobDetail job={jobs.find((item) => item.id === jobDetail.id) ?? jobDetail} applicationCount={applications.filter((item) => item.jobId === jobDetail.id).length} onClose={() => setJobDetail(null)} onEdit={(job) => { setJobDetail(null); setJobModal(job) }} onDelete={(job) => { setJobDetail(null); setDeleteTarget(job) }} />}
       {applicationModal && <ApplicationDetail application={applicationModal} job={jobs.find((j) => j.id === applicationModal.jobId)} successMessage={processSuccess?.id === applicationModal.id ? processSuccess.message : null} onClose={() => { setApplicationModal(null); setProcessSuccess(null); setProcessTarget(null) }} onRequestStatus={(status) => setProcessTarget({ application: applicationModal, status })} />}
-      {deleteTarget && <DeleteJobDialog job={deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={() => {
-        setJobs((items) => items.filter((item) => item.id !== deleteTarget.id))
-        setDeleteTarget(null)
+      {deleteTarget && <DeleteJobDialog job={deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={async () => {
+        try {
+          setApiError(null)
+          await apiRequest<void>(`/employer/jobs/${deleteTarget.id}/`, { method: 'DELETE' })
+          setJobs((items) => items.filter((item) => item.id !== deleteTarget.id))
+          setDeleteTarget(null)
+        } catch (error) {
+          setApiError(error instanceof Error ? error.message : 'Ажлын зар устгаж чадсангүй.')
+        }
       }} />}
       {processTarget && <ApplicationProcessDialog application={processTarget.application} status={processTarget.status} onClose={() => setProcessTarget(null)} onConfirm={() => {
-        updateStatus(processTarget.application.id, processTarget.status)
+        void updateStatus(processTarget.application.id, processTarget.status)
         setProcessTarget(null)
       }} />}
       {mobileNav && <button className="nav-scrim" onClick={() => setMobileNav(false)} aria-label="Цэс хаах" />}
@@ -491,15 +541,19 @@ function Applications({ applications, jobs, successMessage, onOpen, onRequestSta
   </div>
 }
 
-function Profile({ profile, initials, saveSuccess, onBeginEdit, onSave }: { profile: ProfileData; initials: string; saveSuccess: boolean; onBeginEdit: () => void; onSave: (profile: ProfileData) => void }) {
+function Profile({ profile, initials, saveSuccess, onBeginEdit, onSave }: { profile: ProfileData; initials: string; saveSuccess: boolean; onBeginEdit: () => void; onSave: (profile: ProfileData) => Promise<void> }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(profile)
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const clean = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim()])) as typeof draft
-    onSave(clean)
-    setDraft(clean)
-    setEditing(false)
+    try {
+      await onSave(clean)
+      setDraft(clean)
+      setEditing(false)
+    } catch {
+      // Keep the editor open so the user can retry after the API error is fixed.
+    }
   }
   return <div className="page-content profile-page">
     <section className="profile-hero">
@@ -544,8 +598,8 @@ function ProfileField({ label, name, value, editing, onChange }: { label: string
   return <label className="profile-field"><span>{label}</span>{editing ? <input name={name} type={name === 'email' ? 'email' : name === 'phone' ? 'tel' : 'text'} inputMode={name === 'phone' ? 'tel' : undefined} value={value} onChange={(e) => onChange(e.target.value)} maxLength={name === 'phone' ? 24 : undefined} required /> : <strong>{value}</strong>}</label>
 }
 
-function JobForm({ job, onClose, onSave }: { job: Job | null; onClose: () => void; onSave: (data: Omit<Job, 'id' | 'active' | 'createdAt'>) => void }) {
-  const [data, setData] = useState(job ? { title: job.title, description: job.description, company: job.company, kind: job.kind, salary: job.salary, schedule: job.schedule, requiredPeople: job.requiredPeople, requirements: job.requirements, locationArea: job.locationArea, location: job.location, zipCode: job.zipCode, pin: job.pin } : emptyJob)
+function JobForm({ job, employerCompany, onClose, onSave }: { job: Job | null; employerCompany: string; onClose: () => void; onSave: (data: Omit<Job, 'id' | 'active' | 'createdAt'>) => void }) {
+  const [data, setData] = useState(job ? { title: job.title, description: job.description, company: job.company, kind: job.kind, salary: job.salary, schedule: job.schedule, requiredPeople: job.requiredPeople, requirements: job.requirements, locationArea: job.locationArea, location: job.location, zipCode: job.zipCode, pin: job.pin } : { ...emptyJob, company: employerCompany })
   const [step, setStep] = useState<1 | 2>(1)
   const submit = (e: FormEvent) => { e.preventDefault(); if (step === 1) setStep(2); else onSave(data) }
   return <ModalShell className="job-form-modal" onClose={onClose}>

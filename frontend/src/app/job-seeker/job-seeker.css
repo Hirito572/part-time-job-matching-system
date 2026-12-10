@@ -85,3 +85,8 @@
 
 @media(min-width:1500px){.seeker-root.app-shell{grid-template-columns:285px minmax(0,1fr)}.seeker-root .content{padding-left:36px;padding-right:36px}}
 
+.seeker-root .api-error{margin:12px 28px 0;padding:10px 13px;border:1px solid #e5beb8;border-radius:8px;background:#fff0ed;color:#813e35;font-size:9px;line-height:1.5}
+.seeker-root button:disabled{opacity:.55;cursor:not-allowed}
+.seeker-root .review-status.approved{background:#e2eddf;color:#486841}
+.seeker-root .review-status.rejected{background:#f2e0dd;color:#844d45}
+
