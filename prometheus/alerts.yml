@@ -1,0 +1,11 @@
+groups:
+  - name: application-alerts
+    rules:
+      - alert: HighApplicationRequestRate
+        expr: sum(rate(app_http_requests_total[1m])) > 5
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: High request rate on the application
+          description: The application is handling more than 5 requests per second.

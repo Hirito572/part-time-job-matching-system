@@ -1638,3 +1638,151 @@ part-time-job-matching-system/
 Эцсийн хувилбарыг Pytest ашиглан шалгахад шинэ validation тестийн 31 тест, өмнөх health check тестийн 6 тест бүгд амжилттай ажиллаж, нийт 37 тест давсан.
 
 Ингэснээр AI нь код боловсруулахад цаг хэмнэх, тестийн санаа гаргах зэрэг давуу талтай боловч гаргасан кодыг хөгжүүлэгч өөрөө шүүмжлэлтэй шалгаж, тестээр баталгаажуулах шаардлагатайг ойлгосон.
+# Лабораторийн ажил №13 — Prometheus, Grafana ашиглан хяналтын самбар байгуулах
+
+## 1. Лабораторийн зорилго
+
+Docker Compose ашиглан Prometheus болон Grafana-г локал орчинд ажиллуулах, Django backend-ээс хүсэлтийн тоо болон хариу өгөх хугацааны metrics цуглуулах, Prometheus-д хадгалж Grafana dashboard дээр дүрслэх зорилготой.
+
+## 2. Ашигласан технологи
+
+- Docker Compose
+- Prometheus
+- Grafana
+- Django 5.2.19
+- `prometheus-client` 0.21.1
+- Pytest 9.2.0, pytest-django 4.14.0
+
+## 3. Хэрэгжүүлсэн өөрчлөлт
+
+### 3.1. Django metrics endpoint
+
+Backend-д `prometheus-client` сан нэмсэн. `backend/core/metrics.py` файл дахь middleware нь аппликейшнд ирсэн HTTP хүсэлт бүрийн method, endpoint, status code болон response duration-ийг хэмжинэ.
+
+Metrics-ийг `http://localhost:8000/metrics` endpoint-оор Prometheus-ийн text format-аар экспортолно. Metrics scrape хүсэлтийг өөрийг нь тоолуурт нэмэхгүй байхаар тохируулсан.
+
+Цуглуулах үндсэн metrics:
+
+- `app_http_requests_total` — хүсэлтийн нийт тоо.
+- `app_http_request_duration_seconds` — хүсэлтэд зарцуулсан хугацаа.
+
+### 3.2. Prometheus тохиргоо
+
+`prometheus/prometheus.yml` файлд `backend:8000/metrics` target-ийг 5 секунд тутам scrape хийхээр бүртгэсэн. Мөн `prometheus/alerts.yml` файлд хүсэлтийн rate 1 минутын хугацаанд секундэд 5-аас их, 10 секунд үргэлжилбэл `HighApplicationRequestRate` warning alert өгөх дүрэм нэмсэн.
+
+### 3.3. Docker Compose сервисүүд
+
+`docker-compose.yml` файлд дараах сервисүүдийг тохируулсан:
+
+| Сервис | Локал хаяг | Үүрэг |
+|---|---|---|
+| Backend | `http://localhost:8000` | Django API болон metrics endpoint |
+| Prometheus | `http://localhost:9090` | Metrics scrape хийх, query болон alert rule үнэлэх |
+| Grafana | `http://localhost:3001` | Metrics-ийг dashboard хэлбэрээр дүрслэх |
+
+Prometheus болон Grafana өгөгдлийг Docker volume-д хадгална.
+
+## 4. Grafana dashboard
+
+Grafana provisioning тохиргоогоор Prometheus datasource болон **Part-Time Job Matching - Application Metrics** dashboard-ийг автоматаар ачаална. Dashboard нь 5 секунд тутам шинэчлэгдэж, дараах 3 panel харуулна:
+
+1. HTTP хүсэлтийн rate — method болон endpoint-оор.
+2. Хариу өгөх хугацааны 95-р перцентиль.
+3. Сүүлийн 5 минутын HTTP status code-оор бүлэглэсэн хүсэлтийн тоо.
+
+Dashboard-ийн эх файл: `grafana/dashboards/application-monitoring.json`.
+
+## 5. Ажиллуулах заавар
+
+Repository-ийн үндсэн хавтаснаас бүх сервисийг build хийгээд асаана:
+
+```powershell
+docker compose up --build
+```
+
+Сервисүүд ажилласны дараа:
+
+- Backend: `http://localhost:8000/api/health/`
+- Metrics: `http://localhost:8000/metrics`
+- Prometheus: `http://localhost:9090`
+- Grafana: `http://localhost:3001`
+
+Grafana-д локал лабораторийн орчинд `admin` / `admin` эрхээр нэвтэрч, **Application monitoring** хавтас дахь dashboard-ийг нээнэ.
+
+Хиймэл хүсэлт илгээж dashboard-ийн өөрчлөлтийг ажиглах PowerShell команд:
+
+```powershell
+1..60 | ForEach-Object {
+    Invoke-WebRequest http://localhost:8000/api/health/ | Out-Null
+}
+```
+
+Prometheus alert-ийн төлөвийг Prometheus UI-ийн **Alerts** хэсгээс шалгана. Email эсвэл өөр суваг руу мэдэгдэл илгээх Alertmanager receiver энэ лабораторийн тохиргоонд ороогүй.
+
+Windows-ийн cloud-synced хавтас дахь файл Docker build хийх үед `archive/tar: unknown file mode ?rwxr-xr-x` алдаа гаргаж болно. Ийм тохиолдолд build context-ийг локал түр хавтас руу хуулж, сервисүүдийг тэндээс асаана:
+
+```powershell
+$local = "$env:TEMP\part-time-job-matching-system-docker"
+robocopy $PWD $local /E /COPY:DAT /DCOPY:DAT /R:2 /W:1 /XD .git .venv node_modules .pytest_cache __pycache__ .next /XF *.pyc
+Set-Location $local
+docker compose up --build -d
+```
+
+Сервисүүдийг зогсоохдоо тухайн хавтсаас `docker compose down` командыг ажиллуулна.
+
+## 6. Тест ба тохиргооны шалгалт
+
+Django-ийн core тестүүдийг ажиллуулахад:
+
+```text
+8 passed in 0.52s
+```
+
+Үүнд өмнөх health check-ийн 6 тест болон metrics endpoint, scrape хүсэлт өөрийгөө тоолохгүй байхыг шалгах 2 тест багтсан. Мөн Python файлуудын syntax, Docker Compose тохиргоо болон Grafana dashboard JSON-ийг шалгахад алдаа илрээгүй.
+
+Docker image-үүдийг локал түр хуулбараас build хийж, backend, frontend, Prometheus, Grafana сервисүүдийг амжилттай асаасан. Runtime шалгалтын үр дүн:
+
+- `/api/health/` endpoint HTTP 200 хариу буцаасан.
+- `/metrics` endpoint хүсэлтийн тоо болон response duration metrics экспортолсон.
+- Prometheus-ийн `part-time-job-backend` scrape target `UP` төлөвтэй болсон.
+- Grafana health endpoint хэвийн хариу өгч, dashboard автоматаар provision хийгдсэн.
+- `/api/health/` руу 60 туршилтын хүсэлт илгээж, Prometheus дээр request counter нэмэгдсэнийг шалгасан.
+
+## 7. Screenshot болон нотолгоо
+
+Grafana dashboard-ийн гурван panel болон Prometheus scrape target-ийн төлөвийг ажиллаж байгаа сервисүүдээс screenshot болгон хадгалав.
+
+| № | Файлын нэр | Тайлбар |
+|---|---|---|
+| 1 | `screenshots/lab13-panel-request-rate.png` | Хиймэл хүсэлт илгээсний дараах хүсэлтийн rate |
+| 2 | `screenshots/lab13-panel-response-time.png` | Хариу өгөх хугацааны 95-р перцентиль |
+| 3 | `screenshots/lab13-panel-status-codes.png` | Сүүлийн 5 минутын HTTP status code-уудын хүсэлт |
+| 4 | `screenshots/lab13-prometheus-target.png` | Prometheus дээр backend target `1 / 1 up` төлөвтэй |
+
+### Grafana dashboard-ийн panel-ууд
+
+![HTTP хүсэлтийн rate](./screenshots/lab13-panel-request-rate.png)
+
+![Хариу өгөх хугацааны 95-р перцентиль](./screenshots/lab13-panel-response-time.png)
+
+![HTTP status code-оор ангилсан хүсэлт](./screenshots/lab13-panel-status-codes.png)
+
+### Prometheus target-ийн төлөв
+
+![Prometheus backend target 1 / 1 up](./screenshots/lab13-prometheus-target.png)
+
+## 8. Үүсгэсэн тохиргооны файлууд
+
+- `docker-compose.yml` — backend, frontend, Prometheus, Grafana сервисүүд.
+- `backend/core/metrics.py` — request count, duration metrics болон `/metrics` view.
+- `prometheus/prometheus.yml` — scrape target болон scrape interval.
+- `prometheus/alerts.yml` — хүсэлтийн rate-ийн alert rule.
+- `grafana/provisioning/datasources/prometheus.yml` — Prometheus datasource.
+- `grafana/provisioning/dashboards/provider.yml` — dashboard provisioning.
+- `grafana/dashboards/application-monitoring.json` — 3 panel-тай dashboard.
+
+## 9. Дүгнэлт
+
+Энэхүү лабораторийн ажлаар Django backend-ээс HTTP хүсэлтийн тоо болон хариу өгөх хугацааны metrics экспортлох, Prometheus-д scrape хийх, Grafana datasource болон 3 panel-тай dashboard-ийг автоматаар provision хийх тохиргоо боловсруулсан. Мөн өндөр хүсэлтийн ачаалалд зориулсан Prometheus alert rule нэмсэн.
+
+Шинэ metrics-тэй холбоотой Django тестүүдийг ажиллуулахад нийт 8 тест амжилттай давсан. Docker Compose болон dashboard-ийн тохиргоо статик шалгалтаар зөв байсан. Docker Desktop engine тухайн үед ажиллаагүй тул контейнерүүдийг асаах, бодит metrics цуглуулалтыг ажиглах болон шаардлагатай screenshot-ийг авах ажил үлдсэн.

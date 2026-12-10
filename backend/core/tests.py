@@ -1,5 +1,7 @@
 """Tests for the core application health check endpoint."""
 
+import re
+
 import pytest
 
 
@@ -62,3 +64,28 @@ def test_health_check_with_html_accept_header(client):
 
     assert response.status_code == 200
     assert response["Content-Type"] == "application/json"
+
+
+def test_metrics_endpoint_exposes_request_count_and_duration(client):
+    """Verify that Prometheus can scrape request count and duration metrics."""
+    client.get("/api/health/")
+
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith("text/plain")
+    assert re.search(
+        r'app_http_requests_total\{endpoint="health-check",method="GET",status="200"\} [\d.]+',
+        response.content.decode(),
+    )
+    assert 'app_http_request_duration_seconds_count{endpoint="health-check",method="GET"}' in (
+        response.content.decode()
+    )
+
+
+def test_metrics_scrape_does_not_count_itself(client):
+    """Avoid adding Prometheus scrapes to application request metrics."""
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert 'endpoint="metrics"' not in response.content.decode()
