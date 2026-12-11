@@ -9,7 +9,7 @@
   flex-direction: column;
   color: var(--ink);
   background: #f7f3ed;
-  font-family: var(--font-geist-sans), "Manrope", Arial, sans-serif;
+  font-family: var(--app-font);
 }
 
 .header {
@@ -61,7 +61,7 @@
 .hero h1 em { color: #9e6540; font-weight: 400; }
 .heroText { max-width: 420px; color: var(--muted); font-size: 12px; line-height: 1.8; }
 
-.heroArt { width: 330px; height: 330px; justify-self: center; position: relative; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #eee0ce 0 31%, #f2e8db 31.5% 48%, transparent 48.5%); }
+.heroArt { width: min(330px, 100%); aspect-ratio: 1; justify-self: center; position: relative; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #eee0ce 0 31%, #f2e8db 31.5% 48%, transparent 48.5%); }
 .orbitOne, .orbitTwo { position: absolute; inset: 25px; border: 1px solid #dfcbb2; border-radius: 50%; }
 .orbitTwo { inset: 66px; border-color: #e7d8c5; }
 .artCenter { color: #80563d; font-family: Georgia, serif; font-size: 62px; font-weight: 700; letter-spacing: -.1em; }
@@ -73,16 +73,18 @@
 .number { color: #b3a394; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
 .roleIcon { width: 47px; height: 47px; display: grid; place-items: center; border-radius: 13px; background: #f0e5d8; color: #79523b; }
 .roleIcon svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.employerCard .roleIcon { background: #e8ece3; color: #5f7057; }
+.employerCard .roleIcon { background: #f0e5d8; color: #79523b; }
 .cardEyebrow { margin: 11px 0 6px; color: #a38366; font-size: 8px; font-weight: 800; letter-spacing: .15em; }
 .roleCard h2 { margin: 0 0 8px; font-family: Georgia, "Times New Roman", serif; font-size: 28px; font-weight: 400; letter-spacing: -.035em; }
 .cardText { max-width: 410px; margin: 0; color: var(--muted); font-size: 10px; line-height: 1.8; }
-.cardLink { min-height: 39px; width: fit-content; margin-top: auto; padding: 0 13px; display: inline-flex; align-items: center; gap: 17px; border-radius: 7px; background: #57392b; color: #fffaf3; font-size: 9px; font-weight: 800; text-decoration: none; transition: background .18s ease, transform .18s ease; }
+.loginActions { margin-top: auto; padding-top: 19px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.cardLink { min-height: 42px; width: fit-content; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: #57392b; color: #fffaf3; font-size: 11px; font-weight: 800; text-decoration: none; transition: background .18s ease, transform .18s ease; }
 .cardLink:hover { transform: translateY(-1px); background: #734d36; }
 .cardLink:focus-visible, .brand:focus-visible { outline: 3px solid #cf9a59; outline-offset: 3px; }
-.cardLink svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.employerCard .cardLink { background: #58664f; }
-.employerCard .cardLink:hover { background: #6e7d63; }
+.registerLink { color: #7e6858; font-size: 10px; font-weight: 700; text-decoration: none; }
+.registerLink:hover { color: #453126; text-decoration: underline; text-underline-offset: 3px; }
+.employerCard .cardLink { background: #57392b; }
+.employerCard .cardLink:hover { background: #734d36; }
 
 .footer { min-height: 62px; margin-top: auto; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); color: #9b897a; font-size: 9px; }
 .apiStatus { display: inline-flex; align-items: center; gap: 8px; }

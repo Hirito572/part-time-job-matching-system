@@ -2,8 +2,36 @@
 
 from time import perf_counter
 
-from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from django.http import HttpResponse
+
+try:
+    from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+except ModuleNotFoundError as error:
+    if error.name != "prometheus_client":
+        raise
+
+    CONTENT_TYPE_LATEST = "text/plain; version=0.0.4"
+
+    class _NoopMetric:
+        """Let local development run when the optional metrics package is absent."""
+
+        def labels(self, **_labels):
+            return self
+
+        def inc(self):
+            return None
+
+        def observe(self, _value):
+            return None
+
+    def Counter(*_args, **_kwargs):
+        return _NoopMetric()
+
+    def Histogram(*_args, **_kwargs):
+        return _NoopMetric()
+
+    def generate_latest():
+        return b""
 
 
 HTTP_REQUESTS = Counter(

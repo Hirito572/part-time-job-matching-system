@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { apiQuery, apiRequest } from '@/lib/api';
+import { useRouter } from 'next/navigation';
+import { apiQuery, apiRequest, clearAuthSession, getAuthSession, ApiError } from '@/lib/api';
 
 type Screen = 'home' | 'search' | 'location' | 'profile' | 'applications' | 'apply';
-type IconName = 'home' | 'file' | 'search' | 'pin' | 'users' | 'send' | 'briefcase' | 'clock' | 'wallet' | 'building' | 'arrow' | 'check' | 'navigation' | 'calendar' | 'filter' | 'user';
+type IconName = 'home' | 'file' | 'search' | 'pin' | 'users' | 'send' | 'briefcase' | 'clock' | 'wallet' | 'building' | 'arrow' | 'check' | 'navigation' | 'calendar' | 'filter' | 'user' | 'plus' | 'close';
 
 const iconPaths: Record<IconName, ReactNode> = {
   home: <><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></>,
@@ -23,6 +24,8 @@ const iconPaths: Record<IconName, ReactNode> = {
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></>,
   filter: <path d="M4 5h16l-6 7v6l-4 2v-8Z"/>,
   user: <><circle cx="12" cy="8" r="4"/><path d="M4 22a8 8 0 0 1 16 0"/></>,
+  plus: <path d="M12 5v14M5 12h14"/>,
+  close: <path d="m6 6 12 12M18 6 6 18"/>,
 };
 
 function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
@@ -36,9 +39,14 @@ type Job = {
   requiredPeople: number; registered: number;
 };
 type TeamJob = Job & { date: string; people: number; requirements: string[] };
-type AppliedJob = Job & { applicationId: number; status: string; submittedAt: string; date: string };
+type AppliedJob = Job & { applicationId: number; status: string; submittedAt: string; date: string; teamName?: string; participantCount?: number };
 type Availability = { day: string; enabled: boolean; start: string; end: string };
 type SeekerProfile = { name: string; phone: string; email: string; location: string; availability: Availability[] };
+type TeamSummary = {
+  id: number; teamName: string; leaderName: string; memberCount: number;
+  membershipStatus: '' | 'pending' | 'accepted' | 'rejected'; isLeader: boolean;
+  pendingRequests: { id: number; name: string; email: string }[];
+};
 
 const menu: { id: Screen; label: string; caption: string; icon: IconName }[] = [
   { id: 'home', label: 'Нүүр', caption: 'Товч мэдээлэл', icon: 'home' },
@@ -66,10 +74,15 @@ function StepMark({ number, label, active, complete }: { number: number; label: 
 }
 
 export default function App() {
+  const router = useRouter();
+  const [authReady, setAuthReady] = useState(false);
   const [screen, setScreen] = useState<Screen>('home');
   const [workType, setWorkType] = useState<'solo' | 'team'>('solo');
   const [jobs, setJobs] = useState<Job[]>([]);
   const [teamJobs, setTeamJobs] = useState<TeamJob[]>([]);
+  const [teams, setTeams] = useState<TeamSummary[]>([]);
+  const [teamNameDraft, setTeamNameDraft] = useState('');
+  const [selectedTeamId, setSelectedTeamId] = useState('');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Бүх ангилал');
   const [schedule, setSchedule] = useState('Бүх цаг');
@@ -90,13 +103,29 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([
-      apiRequest<Job[]>('/jobs/?kind=solo'),
-      apiRequest<Job[]>('/jobs/?kind=team'),
-      apiRequest<AppliedJob[]>('/job-seeker/applications/'),
-      apiRequest<SeekerProfile>('/job-seeker/profile/'),
-    ]).then(([soloJobs, rawTeamJobs, nextApplications, nextProfile]) => {
-      if (!mounted) return;
+    const session = getAuthSession();
+    if (!session?.access || session.role !== 'job-seeker') {
+      clearAuthSession();
+      router.replace('/login/job-seeker');
+      return () => { mounted = false; };
+    }
+    apiRequest<{ role: string }>('/auth/me/').then((account) => {
+      if (account.role !== 'job-seeker') {
+        clearAuthSession();
+        router.replace('/login/job-seeker');
+        return null;
+      }
+      setAuthReady(true);
+      return Promise.all([
+        apiRequest<Job[]>('/jobs/?kind=solo'),
+        apiRequest<Job[]>('/jobs/?kind=team'),
+        apiRequest<AppliedJob[]>('/job-seeker/applications/'),
+        apiRequest<SeekerProfile>('/job-seeker/profile/'),
+        apiRequest<TeamSummary[]>('/job-seeker/teams/'),
+      ]);
+    }).then((result) => {
+      if (!mounted || !result) return;
+      const [soloJobs, rawTeamJobs, nextApplications, nextProfile, nextTeams] = result;
       setJobs(soloJobs);
       setTeamJobs(rawTeamJobs.map(job => ({
         ...job,
@@ -107,13 +136,21 @@ export default function App() {
       setApplications(nextApplications);
       setProfile(nextProfile);
       setProfileDraft(nextProfile);
+      setTeams(nextTeams);
       setContact({ name: nextProfile.name, phone: nextProfile.phone, email: nextProfile.email, age: '21' });
       setApiError(null);
     }).catch((error: unknown) => {
-      if (mounted) setApiError(error instanceof Error ? error.message : 'Мэдээлэл ачаалж чадсангүй.');
+      if (!mounted) return;
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        clearAuthSession();
+        router.replace('/login/job-seeker');
+        return;
+      }
+      setAuthReady(true);
+      setApiError(error instanceof Error ? error.message : 'Мэдээлэл ачаалж чадсангүй.');
     });
     return () => { mounted = false; };
-  }, []);
+  }, [router]);
 
   const results = useMemo(() => jobs.filter(job => {
     const matchesQuery = `${job.title} ${job.company}`.toLowerCase().includes(query.toLowerCase());
@@ -125,6 +162,7 @@ export default function App() {
   const goTo = (next: Screen) => {
     setScreen(next);
     setApplicationSent(false);
+    setApiError(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -138,17 +176,66 @@ export default function App() {
     setScreen('apply');
   };
 
-  const chooseTeamJob = (team: TeamJob) => chooseJob(team);
+  const chooseTeamJob = (job: Job) => {
+    setSelectedTeamId('');
+    chooseJob(job);
+  };
   const isApplied = (jobId: number) => applications.some(application => application.id === jobId);
+
+  const refreshTeams = async () => {
+    const nextTeams = await apiRequest<TeamSummary[]>('/job-seeker/teams/');
+    setTeams(nextTeams);
+  };
+
+  const createTeam = async () => {
+    if (!teamNameDraft.trim()) return;
+    try {
+      setApiError(null);
+      const created = await apiRequest<TeamSummary>('/job-seeker/teams/', {
+        method: 'POST', body: JSON.stringify({ team_name: teamNameDraft.trim() }),
+      });
+      setTeams(current => [...current.filter(item => item.id !== created.id), created]);
+      setTeamNameDraft('');
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : 'Баг үүсгэж чадсангүй.');
+    }
+  };
+
+  const requestTeamMembership = async (teamId: number) => {
+    try {
+      setApiError(null);
+      await apiRequest<TeamSummary>(`/job-seeker/teams/${teamId}/membership/`, { method: 'POST' });
+      await refreshTeams();
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : 'Багт нэгдэх хүсэлт илгээж чадсангүй.');
+    }
+  };
+
+  const decideTeamMembership = async (memberId: number, memberStatus: 'accepted' | 'rejected') => {
+    try {
+      setApiError(null);
+      await apiRequest<TeamSummary>(`/job-seeker/team-members/${memberId}/`, {
+        method: 'PATCH', body: JSON.stringify({ member_status: memberStatus }),
+      });
+      await refreshTeams();
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : 'Гишүүний хүсэлтийг шийдвэрлэж чадсангүй.');
+    }
+  };
 
   const sendApplication = async () => {
     if (!selectedJob) return;
+    if (selectedJob.kind === 'team' && !selectedTeamId) {
+      setApiError('Багийн хүсэлт илгээхийн тулд ахлагч нь таны багийг сонгоно уу.');
+      return;
+    }
     try {
       setApiError(null);
       const created = await apiRequest<AppliedJob>('/job-seeker/applications/', {
         method: 'POST',
         body: JSON.stringify({
           job_id: selectedJob.id,
+          ...(selectedJob.kind === 'team' ? { team_id: Number(selectedTeamId) } : {}),
           name: contact.name,
           phone: contact.phone,
           email: contact.email,
@@ -223,6 +310,8 @@ export default function App() {
     });
   };
 
+  if (!authReady) return <main className="auth-loading"><span>Нэвтрэлтийг шалгаж байна…</span></main>;
+
   return (
     <div className="app-shell seeker-root">
       <aside className="sidebar">
@@ -235,7 +324,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <a className="role-switch-link" href="/">Хэрэглэгчийн төрлөө солих</a>
+        <a className="role-switch-link" href="/" onClick={(event) => { event.preventDefault(); clearAuthSession(); router.replace('/'); }}>Гарах / хэрэглэгч солих</a>
       </aside>
 
       <main>
@@ -249,7 +338,7 @@ export default function App() {
           {screen === 'home' && (
             <>
               <section className="home-hero">
-                <div><span>ӨГЛӨӨНИЙ МЭНД</span><h2>Сайн байна уу, Бат-Эрдэнэ!</h2><p>Таны боломжит цагт тохирох <b>12 шинэ ажлын байр</b> нэмэгдлээ.</p><button className="primary" onClick={() => goTo('search')}>Ажил хайх <Icon name="arrow" size={16}/></button></div>
+                <div><span>ӨГЛӨӨНИЙ МЭНД</span><h2>Сайн байна уу, {profile.name || 'ажил хайгч'}!</h2><p>Танд тохирох цагийн ажлын боломжуудыг нэг дороос хараарай.</p><button className="primary" onClick={() => goTo('search')}>Ажил хайх <Icon name="arrow" size={16}/></button></div>
                 <div className="home-art"><span><Icon name="briefcase" size={40}/></span><i>96%<small>тохирол</small></i></div>
               </section>
               <div className="home-stats">
@@ -314,6 +403,21 @@ export default function App() {
               </>}
 
               {workType === 'team' && <>
+                <section className="team-management">
+                  <div className="team-management-head"><div><span>БАГИЙН НЭГДЭЛ</span><h2>Багаа бүрдүүлэх</h2><p>Баг үүсгэх эсвэл элсэх хүсэлт явуулж, ахлагчийн зөвшөөрлөөр гишүүн болоорой.</p></div>
+                    <div className="team-create"><input value={teamNameDraft} onChange={event => setTeamNameDraft(event.target.value)} placeholder="Шинэ багийн нэр" maxLength={120}/><button className="primary" onClick={() => void createTeam()} disabled={!teamNameDraft.trim()}><Icon name="plus" size={16}/>Баг үүсгэх</button></div>
+                  </div>
+                  <div className="team-directory">
+                    {teams.map(team => <article className="team-directory-card" key={team.id}>
+                      <div className="team-directory-title"><span><Icon name="users" size={17}/></span><div><b>{team.teamName}</b><small>Ахлагч: {team.leaderName || 'тодорхойгүй'} · {team.memberCount} гишүүн</small></div></div>
+                      {team.isLeader ? <div className="team-requests">
+                        <b>Ирсэн элсэх хүсэлт</b>
+                        {team.pendingRequests.length ? team.pendingRequests.map(request => <div className="team-request" key={request.id}><span>{request.name}<small>{request.email}</small></span><button aria-label={`${request.name} элсүүлэх`} onClick={() => void decideTeamMembership(request.id, 'accepted')}><Icon name="check" size={15}/></button><button aria-label={`${request.name} хүсэлтийг татгалзах`} onClick={() => void decideTeamMembership(request.id, 'rejected')}><Icon name="close" size={15}/></button></div>) : <small>Хүлээгдэж буй хүсэлт алга.</small>}
+                      </div> : team.membershipStatus === 'accepted' ? <span className="team-membership accepted">Багийн гишүүн</span> : team.membershipStatus === 'pending' ? <span className="team-membership pending">Зөвшөөрөл хүлээж байна</span> : <button className="secondary team-join" onClick={() => void requestTeamMembership(team.id)}>Элсэх хүсэлт илгээх</button>}
+                    </article>)}
+                    {teams.length === 0 && <p className="team-directory-empty">Одоогоор баг алга. Нэр өгч баг үүсгээрэй.</p>}
+                  </div>
+                </section>
                 <div className="section-heading"><div><h2>Нээлттэй багийн ажлууд</h2><p>{teamJobs.length} ажлын зар</p></div></div>
                 <div className="team-grid">
                   {teamJobs.map(team => <article className="team-card" key={team.id}>
@@ -397,7 +501,7 @@ export default function App() {
               <section className="applications-list">
                 <div className="applications-head"><div><h2>Илгээсэн хүсэлтүүд</h2><p>Таны ганцаарчилсан болон багийн ажлын хүсэлтүүд</p></div><button className="secondary" onClick={() => goTo('search')}>+ Шинэ ажил хайх</button></div>
                 {applications.length === 0 ? <div className="empty"><Icon name="file" size={28}/><b>Хүсэлт илгээгээгүй байна</b><p>Ажил хайх хэсгээс сонирхсон ажлаа сонгоно уу.</p></div> :
-                  applications.map(job => <article className="application-row" key={job.applicationId}><CompanyLogo job={job}/><div><h3>{job.title}</h3><p>{job.company} · {job.category}</p><small>Илгээсэн: {job.date}</small></div><span className={`review-status ${job.status === 'Зөвшөөрсөн' ? 'approved' : job.status === 'Татгалзсан' ? 'rejected' : ''}`}>{job.status}</span><button onClick={() => setDetailJob(job)}>Мэдээлэл харах <Icon name="arrow" size={14}/></button></article>)}
+                  applications.map(job => <article className="application-row" key={job.applicationId}><CompanyLogo job={job}/><div><h3>{job.title}</h3><p>{job.company} · {job.category}{job.teamName ? ` · ${job.teamName} (${job.participantCount} гишүүн)` : ''}</p><small>Илгээсэн: {job.date}</small></div><span className={`review-status ${job.status === 'Зөвшөөрсөн' ? 'approved' : job.status === 'Татгалзсан' ? 'rejected' : ''}`}>{job.status}</span><button onClick={() => setDetailJob(job)}>Мэдээлэл харах <Icon name="arrow" size={14}/></button></article>)}
               </section>
             </>
           )}
@@ -413,6 +517,7 @@ export default function App() {
                 <div className="apply-layout">
                   <div className="apply-form">
                     <div className="selected-job"><CompanyLogo job={selectedJob}/><div><span>СОНГОСОН АЖЛЫН БАЙР</span><h2>{selectedJob.title}</h2><p>{selectedJob.company} · {selectedJob.salary}</p></div><button onClick={() => goTo('search')}>Солих</button></div>
+                    {selectedJob.kind === 'team' && <div className="apply-section team-select-section"><div className="apply-title"><span><Icon name="users" size={15}/></span><div><h3>Багаа сонгох</h3><p>Хүсэлтийг зөвхөн ахлагч илгээнэ. Ахлагч, зөвшөөрсөн гишүүдийн тоо ажлын сул орон тоонд багтах ёстой.</p></div></div><select value={selectedTeamId} onChange={event => setSelectedTeamId(event.target.value)}><option value="">Багаа сонгоно уу</option>{teams.filter(team => team.isLeader && team.membershipStatus === 'accepted' && team.memberCount >= 2).map(team => <option key={team.id} value={team.id}>{team.teamName} · {team.memberCount} гишүүн</option>)}</select>{!teams.some(team => team.isLeader && team.membershipStatus === 'accepted' && team.memberCount >= 2) && <button className="secondary" onClick={() => { setSelectedJob(null); setWorkType('team'); goTo('search'); }}>Эхлээд баг үүсгэх эсвэл гишүүдийн хүсэлтийг шийдэх</button>}</div>}
                     <div className="apply-section"><div className="apply-title"><span>1</span><div><h3>Холбоо барих мэдээлэл</h3><p>Ажил олгогч тантай холбогдох мэдээлэл</p></div></div><div className="field-grid"><label>Овог, нэр<input value={contact.name} onChange={event => setContact({ ...contact, name: event.target.value })} required/></label><label>Утасны дугаар<input value={contact.phone} onChange={event => setContact({ ...contact, phone: event.target.value })} required/></label><label>И-мэйл хаяг<input type="email" value={contact.email} onChange={event => setContact({ ...contact, email: event.target.value })}/></label><label>Нас<input type="number" min="14" max="100" value={contact.age} onChange={event => setContact({ ...contact, age: event.target.value })}/></label></div></div>
                     <div className="apply-section"><div className="apply-title"><span>2</span><div><h3>Товч танилцуулга</h3><p>Тус ажилд яагаад тохирохоо товч бичнэ үү.</p></div></div><textarea value={experience} onChange={event => setExperience(event.target.value)}/></div>
                     <button className="primary submit" onClick={() => void sendApplication()}><Icon name="send" size={17}/>Хүсэлт илгээх</button>
@@ -431,7 +536,7 @@ export default function App() {
           <div className="detail-facts"><div><Icon name="wallet"/><span>Цалин<b>{detailJob.salary}</b></span></div><div><Icon name="clock"/><span>Ажлын цаг<b>{detailJob.hours}</b></span></div><div><Icon name="pin"/><span>Байршил<b>{detailJob.location}{detailJob.distance ? ` · ${detailJob.distance} км` : ''}</b></span></div></div>
           <section><h3>Ажлын тухай</h3><p>{detailJob.description}</p></section>
           <section><h3>Тавигдах шаардлага</h3><ul>{(Array.isArray(detailJob.requirements) ? detailJob.requirements : detailJob.requirements.split(';').map(item => item.trim()).filter(Boolean)).map((item, index) => <li key={`${detailJob.id}-${index}`}>{item}</li>)}</ul></section>
-          <div className="detail-actions"><button className="secondary" onClick={() => setDetailJob(null)}>Хаах</button><button className="primary" disabled={isApplied(detailJob.id)} onClick={() => { const job = detailJob; setDetailJob(null); chooseJob(job); }}>{isApplied(detailJob.id) ? 'Хүсэлт илгээсэн' : detailJob.kind === 'team' ? 'Багийн хүсэлт гаргах' : 'Хүсэлт илгээх'}</button></div>
+          <div className="detail-actions"><button className="secondary" onClick={() => setDetailJob(null)}>Хаах</button><button className="primary" disabled={isApplied(detailJob.id)} onClick={() => { const job = detailJob; setDetailJob(null); job.kind === 'team' ? chooseTeamJob(job) : chooseJob(job); }}>{isApplied(detailJob.id) ? 'Хүсэлт илгээсэн' : detailJob.kind === 'team' ? 'Багийн хүсэлт гаргах' : 'Хүсэлт илгээх'}</button></div>
         </aside>
       </div>}
     </div>

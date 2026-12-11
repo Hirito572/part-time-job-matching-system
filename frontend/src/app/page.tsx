@@ -9,14 +9,6 @@ interface ApiResponse {
   message: string;
 }
 
-function ArrowIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M4 10h11M10 4l6 6-6 6" />
-    </svg>
-  );
-}
-
 export default function Home() {
   const [apiData, setApiData] = useState<ApiResponse | null>(null);
   const [apiError, setApiError] = useState(false);
@@ -50,10 +42,10 @@ export default function Home() {
 
       <section className={styles.hero}>
         <div className={styles.heroCopy}>
-          <p className={styles.eyebrow}><span /> АЖИЛ ХАЙХ · ХҮНЭЭ ОЛОХ</p>
-          <h1>Дараагийн<br /><em>боломж</em> эндээс.</h1>
+          <p className={styles.eyebrow}><span /> ЦАГИЙН АЖЛЫН НЭГДСЭН СИСТЕМ</p>
+          <h1>Нэвтэрч<br /><em>үргэлжлүүлээрэй.</em></h1>
           <p className={styles.heroText}>
-            Цагийн ажлаа олох эсвэл тохирох хүнээ сонгох самбараа сонгоод үргэлжлүүлээрэй.
+            Өөрийн хэрэглэгчийн төрлийг сонгоод бүртгэлээрээ нэвтэрнэ үү.
           </p>
         </div>
         <div className={styles.heroArt} aria-hidden="true">
@@ -64,7 +56,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className={styles.roleGrid} aria-label="Хэрэглэгчийн төрлөө сонгох">
+      <section className={styles.roleGrid} aria-label="Нэвтрэх төрлөө сонгох">
         <article className={`${styles.roleCard} ${styles.seekerCard}`}>
           <div className={styles.cardTop}>
             <span className={styles.number}>01</span>
@@ -75,12 +67,13 @@ export default function Home() {
               </svg>
             </span>
           </div>
-          <p className={styles.cardEyebrow}>ӨӨРТ ТОХИРОХ АЖЛАА</p>
+          <p className={styles.cardEyebrow}>АЖИЛ ХАЙГЧИЙН БҮРТГЭЛ</p>
           <h2>Ажил хайгч</h2>
-          <p className={styles.cardText}>Ажлын зар хайж, хүсэлт илгээж, явцаа нэг дороос удирдаарай.</p>
-          <Link href="/job-seeker" className={styles.cardLink}>
-            Ажил хайх <ArrowIcon />
-          </Link>
+          <p className={styles.cardText}>Ажлын байр хайж, хүсэлт болон профайлаа удирдаарай.</p>
+          <div className={styles.loginActions}>
+            <Link href="/login/job-seeker" className={styles.cardLink}>Ажил хайгчаар нэвтрэх</Link>
+            <Link href="/register/job-seeker" className={styles.registerLink}>Шинээр бүртгүүлэх</Link>
+          </div>
         </article>
 
         <article className={`${styles.roleCard} ${styles.employerCard}`}>
@@ -93,12 +86,13 @@ export default function Home() {
               </svg>
             </span>
           </div>
-          <p className={styles.cardEyebrow}>ЗӨВ ХҮНЭЭ</p>
+          <p className={styles.cardEyebrow}>АЖИЛ ОЛГОГЧИЙН БҮРТГЭЛ</p>
           <h2>Ажил олгогч</h2>
-          <p className={styles.cardText}>Ажлын зар нийтэлж, ирсэн хүсэлтүүдээ хянаж, ажилтнаа сонгоорой.</p>
-          <Link href="/employer" className={styles.cardLink}>
-            Ажил олгогчийн самбар <ArrowIcon />
-          </Link>
+          <p className={styles.cardText}>Ажлын зар нийтэлж, хүсэлтүүдээ хянаж, ажилтнаа сонгоорой.</p>
+          <div className={styles.loginActions}>
+            <Link href="/login/employer" className={styles.cardLink}>Ажил олгогчоор нэвтрэх</Link>
+            <Link href="/register/employer" className={styles.registerLink}>Байгууллага бүртгүүлэх</Link>
+          </div>
         </article>
       </section>
 

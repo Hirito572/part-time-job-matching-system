@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { apiRequest } from '@/lib/api'
+import { useRouter } from 'next/navigation'
+import { apiRequest, clearAuthSession, getAuthSession, ApiError } from '@/lib/api'
 
 type Page = 'home' | 'jobs' | 'applications' | 'profile'
 type JobKind = 'Ганцаараа хийх ажил' | 'Багаар хийх ажил'
@@ -34,6 +35,7 @@ type Application = {
   phone: string
   experience: string
   participantCount: number
+  teamName?: string
   jobSnapshot: {
     title: string
     kind: JobKind
@@ -241,6 +243,8 @@ function getProfileInitials(name: string) {
 }
 
 function App() {
+  const router = useRouter()
+  const [authReady, setAuthReady] = useState(false)
   const [page, setPage] = useState<Page>('home')
   const [jobs, setJobs] = useState<Job[]>([])
   const [applications, setApplications] = useState<Application[]>([])
@@ -257,21 +261,43 @@ function App() {
 
   useEffect(() => {
     let mounted = true
-    Promise.all([
-      apiRequest<Job[]>('/employer/jobs/'),
-      apiRequest<Application[]>('/employer/applications/'),
-      apiRequest<ProfileData>('/employer/profile/'),
-    ]).then(([nextJobs, nextApplications, nextProfile]) => {
-      if (!mounted) return
+    const session = getAuthSession()
+    if (!session?.access || session.role !== 'employer') {
+      clearAuthSession()
+      router.replace('/login/employer')
+      return () => { mounted = false }
+    }
+    apiRequest<{ role: string }>('/auth/me/').then((account) => {
+      if (account.role !== 'employer') {
+        clearAuthSession()
+        router.replace('/login/employer')
+        return null
+      }
+      setAuthReady(true)
+      return Promise.all([
+        apiRequest<Job[]>('/employer/jobs/'),
+        apiRequest<Application[]>('/employer/applications/'),
+        apiRequest<ProfileData>('/employer/profile/'),
+      ])
+    }).then((result) => {
+      if (!mounted || !result) return
+      const [nextJobs, nextApplications, nextProfile] = result
       setJobs(nextJobs)
       setApplications(nextApplications)
       setProfile(nextProfile)
       setApiError(null)
     }).catch((error: unknown) => {
-      if (mounted) setApiError(error instanceof Error ? error.message : 'Мэдээлэл ачаалж чадсангүй.')
+      if (!mounted) return
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        clearAuthSession()
+        router.replace('/login/employer')
+        return
+      }
+      setAuthReady(true)
+      setApiError(error instanceof Error ? error.message : 'Мэдээлэл ачаалж чадсангүй.')
     })
     return () => { mounted = false }
-  }, [])
+  }, [router])
   const pending = applications.filter((item) => item.status === 'Хүлээгдэж буй').length
   const profileInitials = getProfileInitials(profile.name)
 
@@ -309,6 +335,8 @@ function App() {
     setProcessSuccess({ id, message: status === 'Зөвшөөрсөн' ? 'Хүсэлтийг амжилттай зөвшөөрлөө.' : 'Хүсэлтийг амжилттай татгалзлаа.' })
   }
 
+  if (!authReady) return <main className="auth-loading"><span>Нэвтрэлтийг шалгаж байна…</span></main>
+
   return (
     <div className="app-shell employer-root">
       <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
@@ -328,7 +356,7 @@ function App() {
             </button>
           ))}
         </nav>
-        <a className="role-switch-link" href="/">Хэрэглэгчийн төрлөө солих</a>
+        <a className="role-switch-link" href="/" onClick={(event) => { event.preventDefault(); clearAuthSession(); router.replace('/') }}>Гарах / хэрэглэгч солих</a>
         <div className="sidebar-note">
           <span className="note-mark">+</span>
           <p><strong>Зөв хүнээ,</strong><br />зөв цагт нь олоорой.</p>
@@ -348,7 +376,7 @@ function App() {
         </header>
         {apiError && <div className="api-error" role="alert">{apiError}</div>}
 
-        {page === 'home' && <Home jobs={jobs} applications={applications} navigate={navigate} onJob={setJobDetail} onApplication={setApplicationModal} />}
+        {page === 'home' && <Home profile={profile} jobs={jobs} applications={applications} navigate={navigate} onJob={setJobDetail} onApplication={setApplicationModal} />}
         {page === 'jobs' && <Jobs jobs={jobs} applications={applications} onCreate={() => setJobModal('new')} onEdit={setJobModal} onView={setJobDetail} onDelete={setDeleteTarget} />}
         {page === 'applications' && <Applications applications={applications} jobs={jobs} successMessage={processSuccess?.message ?? null} onOpen={(application) => { setProcessSuccess(null); setApplicationModal(application) }} onRequestStatus={(application, status) => setProcessTarget({ application, status })} />}
         {page === 'profile' && <Profile profile={profile} initials={profileInitials} saveSuccess={profileSaveSuccess} onBeginEdit={() => setProfileSaveSuccess(false)} onSave={async (nextProfile) => {
@@ -397,7 +425,7 @@ function App() {
   )
 }
 
-function Home({ jobs, applications, navigate, onJob, onApplication }: { jobs: Job[]; applications: Application[]; navigate: (p: Page) => void; onJob: (job: Job) => void; onApplication: (a: Application) => void }) {
+function Home({ profile, jobs, applications, navigate, onJob, onApplication }: { profile: ProfileData; jobs: Job[]; applications: Application[]; navigate: (p: Page) => void; onJob: (job: Job) => void; onApplication: (a: Application) => void }) {
   const pending = applications.filter((item) => item.status === 'Хүлээгдэж буй').length
   const recentJobs = useMemo(() => jobs.filter((job) => job.active).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 3), [jobs])
   const recentApplications = useMemo(() => [...applications].sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt)).slice(0, 3), [applications])
@@ -405,7 +433,7 @@ function Home({ jobs, applications, navigate, onJob, onApplication }: { jobs: Jo
     <section className="welcome">
       <div>
         <p className="eyebrow">ӨГЛӨӨНИЙ МЭНД</p>
-        <h1>Сайн байна уу, Бат-Эрдэнэ!</h1>
+        <h1>Сайн байна уу, {profile.name || 'ажил олгогч'}!</h1>
         <p>Өнөөдөр таны ажлын заруудад {pending} шинэ хүсэлт хүлээгдэж байна.</p>
       </div>
       <button className="button primary" onClick={() => navigate('applications')}>Хүсэлтүүдийг харах <Icon name="arrow" size={16} /></button>
@@ -526,7 +554,7 @@ function Applications({ applications, jobs, successMessage, onOpen, onRequestSta
         const relatedKind = job?.kind ?? item.jobSnapshot.kind
         const requiredPeople = job?.requiredPeople ?? item.jobSnapshot.requiredPeople
         return <div className="table-row" key={item.id}>
-          <button className="person-cell" onClick={() => onOpen(item)}><Avatar initials={item.initials} color={item.color} /><span><strong>{item.name}</strong><small>{item.phone}</small></span></button>
+          <button className="person-cell" onClick={() => onOpen(item)}><Avatar initials={item.initials} color={item.color} /><span><strong>{item.name}</strong><small>{item.phone}</small>{item.teamName && <small>Баг: {item.teamName} · {item.participantCount} гишүүн</small>}</span></button>
           <span className="table-job">{job?.title ?? item.jobSnapshot.title}<small>{job ? relatedKind : 'Устгасан ажлын зар'}{relatedKind === 'Багаар хийх ажил' && ` · ${item.participantCount}/${requiredPeople} хүн`}</small></span>
           <span>{item.date}</span>
           <span><i className={`status ${statusClass(item.status)}`}>{item.status}</i></span>

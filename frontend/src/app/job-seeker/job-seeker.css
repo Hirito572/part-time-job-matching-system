@@ -1,7 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
-
 @layer base {
-  .seeker-root { font-family: 'Manrope', sans-serif; color: #332b27; background: #f7f3ed; font-synthesis: none; }
+  .seeker-root { font-family: var(--app-font); color: #332b27; background: #f7f3ed; font-synthesis: none; }
   .seeker-root { min-width: 0; min-height: 100vh; margin: 0; }
   .seeker-root button, .seeker-root input, .seeker-root select, .seeker-root textarea { font: inherit; }
   .seeker-root button { cursor: pointer; }
@@ -89,4 +87,38 @@
 .seeker-root button:disabled{opacity:.55;cursor:not-allowed}
 .seeker-root .review-status.approved{background:#e2eddf;color:#486841}
 .seeker-root .review-status.rejected{background:#f2e0dd;color:#844d45}
+.seeker-root .sidebar{background:#4b2f24}
+.seeker-root .sidebar nav button.active{background:#eee5da}
+.seeker-root .home-hero{background:linear-gradient(110deg,#eee3d7,#f7f0e8)}
+
+.seeker-root .team-management{margin:0 0 18px;padding:17px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.seeker-root .team-management-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.seeker-root .team-management-head>div:first-child>span{color:#9e795e;font-size:8px;font-weight:800;letter-spacing:.15em}
+.seeker-root .team-management-head h2{margin:5px 0;font-size:16px}
+.seeker-root .team-management-head p{max-width:490px;margin:0;color:var(--muted);font-size:9px;line-height:1.6}
+.seeker-root .team-create{display:flex;gap:7px;min-width:min(380px,48%)}
+.seeker-root .team-create input,.seeker-root .team-select-section select{height:37px;min-width:0;flex:1;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:#3e342f;font-size:9px}
+.seeker-root .team-create .primary{height:37px;padding:0 12px}
+.seeker-root .team-directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:9px;margin-top:13px}
+.seeker-root .team-directory-card{min-width:0;padding:11px;border:1px solid #eee8e1;border-radius:9px;background:#fdfbf8}
+.seeker-root .team-directory-title{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.seeker-root .team-directory-title>span{width:31px;height:31px;display:grid;place-items:center;border-radius:7px;background:#f0e6dc;color:#79513b}
+.seeker-root .team-directory-title>div{min-width:0;display:flex;flex-direction:column;gap:3px}
+.seeker-root .team-directory-title b{overflow:hidden;color:#3c302a;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.seeker-root .team-directory-title small,.seeker-root .team-requests>small{color:var(--muted);font-size:7px}
+.seeker-root .team-join{width:100%;min-height:29px;padding:0 8px;font-size:8px}
+.seeker-root .team-membership{display:block;width:fit-content;border-radius:20px;padding:5px 8px;font-size:7px;font-weight:700}
+.seeker-root .team-membership.accepted{background:#f0e6dc;color:#79513b}
+.seeker-root .team-membership.pending{background:#f4eadf;color:#8b6747}
+.seeker-root .team-requests{display:grid;gap:5px}
+.seeker-root .team-requests>b{font-size:8px}
+.seeker-root .team-request{display:flex;align-items:center;gap:5px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:white}
+.seeker-root .team-request>span{min-width:0;flex:1;font-size:7.5px;font-weight:700}
+.seeker-root .team-request>span small{display:block;margin-top:2px;color:var(--muted);font-size:6.5px;font-weight:400}
+.seeker-root .team-request>button{width:24px;height:24px;display:grid;place-items:center;border:1px solid var(--line);border-radius:5px;background:#fff;color:#725e52}
+.seeker-root .team-request>button:first-of-type{background:#4b2f24;color:white}
+.seeker-root .team-directory-empty{grid-column:1/-1;margin:0;color:var(--muted);font-size:8px}
+.seeker-root .team-select-section select{width:100%;flex:none;margin:0 0 9px}
+.seeker-root .team-select-section>.secondary{min-height:32px;padding:0 10px;font-size:8px}
+@media(max-width:760px){.seeker-root .team-management-head{align-items:stretch;flex-direction:column}.seeker-root .team-create{min-width:0}.seeker-root .team-directory{grid-template-columns:1fr}}
 

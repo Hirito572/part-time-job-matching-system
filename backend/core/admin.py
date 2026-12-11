@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import EmployerProfile, Job, JobApplication, JobSeekerProfile
+from .models import Availability, EmployerProfile, Job, JobApplication, JobSeekerProfile, Team, TeamMember
 
 
-admin.site.register((EmployerProfile, JobSeekerProfile, Job, JobApplication))
+admin.site.register((EmployerProfile, JobSeekerProfile, Availability, Team, TeamMember, Job, JobApplication))
